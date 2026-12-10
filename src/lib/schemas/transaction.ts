@@ -16,6 +16,25 @@ export const EXPENSE_CATEGORIES = [
   "other",
 ] as const;
 
+export const PAYMENT_METHODS = [
+  "bank_transfer",
+  "cash",
+  "card",
+  "cheque",
+  "standing_order",
+  "other",
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bank_transfer: "Bank transfer",
+  cash: "Cash",
+  card: "Card",
+  cheque: "Cheque",
+  standing_order: "Standing order",
+  other: "Other",
+};
+
 const base = z.object({
   propertyId: z.uuid(),
   tenancyId: z.uuid().nullish(),
@@ -26,6 +45,7 @@ const base = z.object({
   description: z.string().max(2000).nullish(),
   receiptFileId: z.uuid().nullish(),
   rentPeriod: dateOnly.nullish(),
+  paymentMethod: z.enum(PAYMENT_METHODS).nullish(),
 });
 
 /** The DB CHECKs (PLAN.md §3), enforced at the edge too. */

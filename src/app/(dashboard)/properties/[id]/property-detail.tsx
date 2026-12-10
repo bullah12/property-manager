@@ -1,12 +1,14 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus, SquarePen } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Money } from "@/components/money";
+import { DateDisplay } from "@/components/date-display";
 import { PanelLoading } from "@/components/panel-loading";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -29,9 +31,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useViewMode } from "@/components/view-mode";
 import { useProperty } from "@/hooks/use-property";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { PropertyDetailDto } from "@/lib/types";
+import { QuickEditDialog } from "../quick-actions";
 
 function TabLoadingSkeleton() {
   return <PanelLoading label="Loading tab…" />;
@@ -60,17 +64,34 @@ const NotificationsTab = dynamic<{ propertyId: string; propertyNickname?: string
 const OwnershipTab = dynamic<{ propertyId: string; ownershipStatus: PropertyDetailDto["ownershipStatus"] }>(() => import("./tabs/ownership-tab").then((module) => module.OwnershipTab), {
   loading: TabLoadingSkeleton,
 });
-const TABS = ["ownership", "contracts", "income", "expenses", "notifications", "tenancy"] as const;
-type TabKey = (typeof TABS)[number];
+type TabKey = "tenancy" | "ownership" | "contracts" | "income" | "expenses" | "notifications";
+/** Simple view keeps the day-to-day tabs only. */
+const SIMPLE_TABS: readonly TabKey[] = ["tenancy", "income", "notifications"];
+const TAB_LABELS: Record<TabKey, string> = {
+  tenancy: "Tenancy",
+  ownership: "Ownership",
+  contracts: "Contracts",
+  income: "Monthly Income",
+  expenses: "Expenses",
+  notifications: "Compliance",
+};
+const TAB_ORDER: TabKey[] = ["tenancy", "ownership", "contracts", "income", "expenses", "notifications"];
 
 export function PropertyDetail({ id }: { id: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { data: property, isLoading, isError, refetch } = useProperty(id);
+  const { isSimple } = useViewMode();
+  const [quickEditOpen, setQuickEditOpen] = useState(false);
 
+  const visibleTabs = isSimple ? TAB_ORDER.filter((t) => SIMPLE_TABS.includes(t)) : TAB_ORDER;
   const rawTab = searchParams.get("tab");
-  const tab: TabKey = TABS.includes(rawTab as TabKey) ? (rawTab as TabKey) : "contracts";
+  const tab: TabKey = visibleTabs.includes(rawTab as TabKey)
+    ? (rawTab as TabKey)
+    : isSimple
+      ? "income"
+      : "contracts";
 
   const archiveMutation = useMutation({
     mutationFn: async (action: "archive" | "unarchive") =>
@@ -111,16 +132,21 @@ export function PropertyDetail({ id }: { id: string }) {
             <span className="capitalize">{property.propertyType}</span>
             {property.bedrooms != null ? ` · ${property.bedrooms} bed` : ""}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className={isSimple ? "hidden" : "mt-1 text-sm text-muted-foreground"}>
             Main landlord: {property.ownershipStatus === "pending" ? "Pending confirmation" : property.mainLandlord?.fullName ?? "Not set"}
             {property.mainLandlord?.email ? ` · ${property.mainLandlord.email}` : ""}
             {property.mainLandlord?.phone ? ` · ${property.mainLandlord.phone}` : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
+          {isSimple ? (
+            <Button variant="outline" onClick={() => setQuickEditOpen(true)}>
+              <SquarePen className="size-4" /> Quick edit
+            </Button>
+          ) : null}
+          <Button variant={isSimple ? "ghost" : "outline"} asChild>
             <Link href={`/properties/${id}/edit`}>
-              <Pencil className="size-4" /> Edit
+              <Pencil className="size-4" /> {isSimple ? "Full edit" : "Edit"}
             </Link>
           </Button>
           <Button asChild>
@@ -170,7 +196,37 @@ export function PropertyDetail({ id }: { id: string }) {
         </div>
       </div>
 
+          <QuickEditDialog property={property} open={quickEditOpen} onOpenChange={setQuickEditOpen} />
+
           {/* Mini-stats */}
+          {isSimple ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <MiniStat
+                label="Monthly income"
+                value={<Money cents={property.currentMonthlyIncomeCents} />}
+              />
+              <MiniStat
+                label="Current rent"
+                value={
+                  property.stats.currentRentCents != null ? (
+                    <Money cents={property.stats.currentRentCents} />
+                  ) : (
+                    "No active tenancy"
+                  )
+                }
+              />
+              <MiniStat
+                label="Next deadline"
+                value={
+                  property.stats.nextDeadline ? (
+                    <DateDisplay iso={property.stats.nextDeadline} />
+                  ) : (
+                    "Nothing open"
+                  )
+                }
+              />
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <MiniStat
           label={property.incomeBasis === "owner_share" ? "Your monthly income" : "Monthly property income"}
@@ -207,6 +263,7 @@ export function PropertyDetail({ id }: { id: string }) {
           value={<Money cents={property.stats.ytdExpensesCents} />}
         />
           </div>
+          )}
           {property.notes ? (
             <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm text-amber-950">
               <p className="font-medium">Workbook source notes</p>
@@ -226,12 +283,11 @@ export function PropertyDetail({ id }: { id: string }) {
         }}
       >
         <TabsList className="flex-wrap">
-          <TabsTrigger value="tenancy">Tenancy</TabsTrigger>
-          <TabsTrigger value="ownership">Ownership</TabsTrigger>
-          <TabsTrigger value="contracts">Contracts</TabsTrigger>
-          <TabsTrigger value="income">Monthly Income</TabsTrigger>
-          <TabsTrigger value="expenses">Expenses</TabsTrigger>
-          <TabsTrigger value="notifications">Compliance</TabsTrigger>
+          {visibleTabs.map((t) => (
+            <TabsTrigger key={t} value={t}>
+              {TAB_LABELS[t]}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="tenancy">
           <TenancyTab propertyId={id} />

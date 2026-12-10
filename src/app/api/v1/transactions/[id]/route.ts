@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { parseDateOnly, toDateOnly } from "@/lib/dates";
 import {
   patchTransactionSchema,
+  type PaymentMethod,
   validateMergedTransaction,
 } from "@/lib/schemas/transaction";
 import { serializeTransaction } from "@/lib/serializers";
@@ -33,6 +34,10 @@ export const PATCH = apiHandler<{ id: string }>(async (req, { params }) => {
     description: body.description !== undefined ? body.description : existing.description,
     receiptFileId:
       body.receiptFileId !== undefined ? body.receiptFileId : existing.receiptFileId,
+    paymentMethod:
+      body.paymentMethod !== undefined
+        ? body.paymentMethod
+        : (existing.paymentMethod as PaymentMethod | null),
     rentPeriod:
       body.rentPeriod !== undefined
         ? body.rentPeriod
@@ -54,6 +59,7 @@ export const PATCH = apiHandler<{ id: string }>(async (req, { params }) => {
       occurredOn: parseDateOnly(merged.occurredOn),
       description: merged.description,
       receiptFileId: merged.receiptFileId,
+      paymentMethod: merged.paymentMethod ?? null,
       rentPeriod: merged.rentPeriod ? parseDateOnly(merged.rentPeriod) : null,
     },
     include: { property: true, tenancy: { include: { tenant: true } }, receiptFile: true },

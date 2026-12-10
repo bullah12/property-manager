@@ -83,6 +83,8 @@ export interface IncomeCell extends RentPeriod {
     amountCents: number;
     occurredOn: string;
     description: string | null;
+    paymentMethod: string | null;
+    receiptFileId: string | null;
   }>;
 }
 
@@ -196,6 +198,8 @@ export async function computeIncomeGrid(opts: {
           amountCents: x.amountCents,
           occurredOn: toDateOnly(x.occurredOn),
           description: x.description,
+          paymentMethod: x.paymentMethod,
+          receiptFileId: x.receiptFileId,
         })),
       });
     }

@@ -2,6 +2,7 @@
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
+import { AiAccessCard } from "./ai-access";
 import { JobsHealthCard } from "./jobs-health";
 import { SettingsForm } from "./settings-form";
 import { WorkspaceControl } from "./workspace-control";
@@ -31,6 +32,7 @@ export function SettingsScreen() {
     <div className="space-y-6">
       <WorkspaceControl />
       <SettingsForm me={me} />
+      <AiAccessCard />
       <JobsHealthCard />
     </div>
   );

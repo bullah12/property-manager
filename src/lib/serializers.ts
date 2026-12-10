@@ -325,6 +325,7 @@ export function serializeTransaction(
     description: t.description,
     receiptFileId: t.receiptFileId,
     rentPeriod: t.rentPeriod ? toDateOnly(t.rentPeriod) : null,
+    paymentMethod: t.paymentMethod,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     ...(t.property ? { property: { id: t.property.id, nickname: t.property.nickname } } : {}),

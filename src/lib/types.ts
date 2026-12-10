@@ -329,6 +329,7 @@ export interface TransactionDto {
   description: string | null;
   receiptFileId: string | null;
   rentPeriod: string | null;
+  paymentMethod: import("@/lib/schemas/transaction").PaymentMethod | null;
   createdAt: string;
   updatedAt: string;
   property?: { id: string; nickname: string };

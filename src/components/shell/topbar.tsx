@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { titleForPath } from "@/lib/nav";
+import { ViewModeToggle } from "@/components/view-mode";
 import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
@@ -31,6 +32,7 @@ export function Topbar() {
         </SheetContent>
       </Sheet>
       <h1 className="flex-1 truncate text-base font-semibold">{titleForPath(pathname)}</h1>
+      <ViewModeToggle />
       <UserMenu />
     </header>
   );

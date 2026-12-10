@@ -48,3 +48,26 @@ before starting the application:
 npm run db:migrate
 npm run db:generate
 ```
+
+## Simple and Advanced views
+
+The top bar has a **Simple / Advanced** toggle (remembered per browser).
+Simple view hides Investment Performance, Tenants and Contractors from the
+sidebar, shows properties as cards with this month's rent status, the next
+compliance deadline and one-click actions (record rent, mark compliance done,
+quick edit), and trims property pages to Tenancy, Monthly Income and
+Compliance. Advanced view is the full app.
+
+## AI-assisted changes
+
+LLM assistants can read a portfolio and propose changes with a scoped,
+expiring key from **Settings → AI access**. Nothing is applied until an admin
+approves the before/after preview on the **AI changes** page. See
+[docs/AI_CHANGES.md](docs/AI_CHANGES.md).
+
+Rent and other payments can record how they were paid (bank transfer, cash,
+…) and carry a receipt, from the Simple view's **Record rent** dialog or the
+Monthly Income grid.
+
+Requires migrations `0021` and `0022`
+(`npm run db:migrate && npm run db:generate`).
