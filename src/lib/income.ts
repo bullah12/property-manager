@@ -1,4 +1,4 @@
-import type { Tenancy, Tenant, Transaction } from "@prisma/client";
+import type { Tenancy, Transaction } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { addDays, diffDays, firstOfMonth, parseDateOnly, toDateOnly } from "@/lib/dates";
 
@@ -18,10 +18,32 @@ export interface RentPeriod {
   expectedCents: number;
 }
 
+export interface RentChangeTerm {
+  effectiveFrom: Date;
+  rentAmountCents: number;
+}
+
 type RentTerm = Pick<
   Tenancy,
   "startDate" | "endDate" | "endedOn" | "rentDueDay" | "rentAmountCents" | "status"
->;
+> & {
+  /** Rent history; when present, each month uses the rent in force on its due date. */
+  rentChanges?: RentChangeTerm[];
+};
+
+/**
+ * Rent in force on a date: the latest change effective on or before it.
+ * With no history (or a date before the first change) the tenancy's own
+ * rent applies, so tenancies without history behave exactly as before.
+ */
+export function rentInForce(tenancy: RentTerm, onDate: Date): number {
+  let best: RentChangeTerm | null = null;
+  for (const change of tenancy.rentChanges ?? []) {
+    if (change.effectiveFrom.getTime() > onDate.getTime()) continue;
+    if (!best || change.effectiveFrom.getTime() > best.effectiveFrom.getTime()) best = change;
+  }
+  return best ? best.rentAmountCents : tenancy.rentAmountCents;
+}
 
 export function deriveRentPeriods(
   tenancy: RentTerm,
@@ -51,7 +73,7 @@ export function deriveRentPeriods(
       out.push({
         period: toDateOnly(p),
         dueDate: toDateOnly(dueDate),
-        expectedCents: tenancy.rentAmountCents,
+        expectedCents: rentInForce(tenancy, dueDate),
       });
     }
   }
@@ -137,7 +159,7 @@ export async function computeIncomeGrid(opts: {
         { status: "ended", endedOn: { gte: yearStart } },
       ],
     },
-    include: { tenant: true },
+    include: { tenant: true, rentChanges: true },
     orderBy: { startDate: "asc" },
   });
 
@@ -161,7 +183,7 @@ export async function computeIncomeGrid(opts: {
     byTenancyPeriod.set(key, list);
   }
 
-  const rows: IncomeRow[] = tenancies.map((t: Tenancy & { tenant: Tenant }) => {
+  const rows: IncomeRow[] = tenancies.map((t) => {
     const periods = deriveRentPeriods(t, year);
     const byMonth = new Map(periods.map((p) => [parseInt(p.period.slice(5, 7), 10), p]));
     const months: (IncomeCell | null)[] = [];
@@ -250,7 +272,7 @@ export async function findOverdueRentPeriods(today: string, graceDays: number) {
 
   const tenancies = await prisma.tenancy.findMany({
     where: { status: "active", property: { status: "active" } },
-    include: { tenant: true, property: true },
+    include: { tenant: true, property: true, rentChanges: true },
   });
 
   const rentTotals =

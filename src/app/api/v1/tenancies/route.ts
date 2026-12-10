@@ -32,7 +32,7 @@ export const GET = apiHandler(async (req) => {
       orderBy: { startDate: "desc" },
       skip: (q.page - 1) * q.perPage,
       take: q.perPage,
-      include: { tenant: true, property: true },
+      include: { tenant: true, property: true, rentChanges: true },
     }),
   ]);
   return okList(rows.map(serializeTenancy), listMeta(q.page, q.perPage, total));

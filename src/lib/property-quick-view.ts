@@ -92,7 +92,7 @@ export async function buildPropertyQuickView(opts: {
   const [tenancies, compliance] = await Promise.all([
     prisma.tenancy.findMany({
       where: { propertyId: { in: ids }, status: "active" },
-      include: { tenant: true },
+      include: { tenant: true, rentChanges: true },
       orderBy: { startDate: "asc" },
     }),
     prisma.complianceItem.findMany({

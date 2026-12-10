@@ -45,3 +45,40 @@ test("a tenancy cancelled before it starts creates no rent expectations", () => 
 
   assert.deepEqual(periods, []);
 });
+
+test("rent history: each month expects the rent in force on its due date", () => {
+  const tenancy = {
+    ...baseTenancy,
+    startDate: parseDateOnly("2026-07-01"),
+    rentDueDay: 5,
+    rentAmountCents: 105_000,
+    rentChanges: [
+      { effectiveFrom: parseDateOnly("2026-07-01"), rentAmountCents: 95_000 },
+      { effectiveFrom: parseDateOnly("2026-08-01"), rentAmountCents: 105_000 },
+    ],
+  };
+  const byPeriod = Object.fromEntries(
+    deriveRentPeriods(tenancy, 2026).map((p) => [p.period, p.expectedCents])
+  );
+  assert.equal(byPeriod["2026-07-01"], 95_000);
+  assert.equal(byPeriod["2026-08-01"], 105_000);
+  assert.equal(byPeriod["2026-12-01"], 105_000);
+});
+
+test("rent history: a change effective mid-month applies from the next due date", () => {
+  const tenancy = {
+    ...baseTenancy,
+    rentDueDay: 5,
+    rentChanges: [{ effectiveFrom: parseDateOnly("2026-03-10"), rentAmountCents: 99_000 }],
+  };
+  const byPeriod = Object.fromEntries(
+    deriveRentPeriods(tenancy, 2026).map((p) => [p.period, p.expectedCents])
+  );
+  assert.equal(byPeriod["2026-01-01"], 95_000, "before the first change: tenancy rent");
+  assert.equal(byPeriod["2026-03-01"], 95_000, "due 5 Mar, change from 10 Mar");
+  assert.equal(byPeriod["2026-04-01"], 99_000);
+});
+
+test("no rent history: every month uses the tenancy rent (unchanged behaviour)", () => {
+  assert.ok(deriveRentPeriods(baseTenancy, 2026).every((p) => p.expectedCents === 95_000));
+});

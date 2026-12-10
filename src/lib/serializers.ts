@@ -1,5 +1,6 @@
 import type {
   ComplianceItem,
+  TenancyRentChange,
   Contract,
   Contractor,
   ContractorReview,
@@ -235,7 +236,7 @@ export function serializeContractorReview(review: ContractorReview) {
 }
 
 export function serializeTenancy(
-  t: Tenancy & { tenant?: Tenant; property?: Property }
+  t: Tenancy & { tenant?: Tenant; property?: Property; rentChanges?: TenancyRentChange[] }
 ) {
   return {
     id: t.id,
@@ -258,6 +259,18 @@ export function serializeTenancy(
       : {}),
     ...(t.property
       ? { property: { id: t.property.id, nickname: t.property.nickname, status: t.property.status } }
+      : {}),
+    ...(t.rentChanges
+      ? {
+          rentChanges: [...t.rentChanges]
+            .sort((a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime())
+            .map((r) => ({
+              id: r.id,
+              effectiveFrom: toDateOnly(r.effectiveFrom),
+              rentAmountCents: r.rentAmountCents,
+              note: r.note,
+            })),
+        }
       : {}),
   };
 }

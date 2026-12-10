@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { TenancyDto } from "@/lib/types";
+import { ChangeRentDialog } from "./change-rent-dialog";
 
 export function TenancyTab({ propertyId }: { propertyId: string }) {
   const queryClient = useQueryClient();
@@ -51,6 +52,7 @@ export function TenancyTab({ propertyId }: { propertyId: string }) {
   });
 
   const [overrideTarget, setOverrideTarget] = useState<string | null>(null);
+  const [changeRentOpen, setChangeRentOpen] = useState(false);
 
   const transition = useMutation({
     mutationFn: async ({
@@ -107,6 +109,14 @@ export function TenancyTab({ propertyId }: { propertyId: string }) {
 
   return (
     <div className="space-y-4">
+      {current?.status === "active" ? (
+        <ChangeRentDialog
+          tenancy={current}
+          propertyId={propertyId}
+          open={changeRentOpen}
+          onOpenChange={setChangeRentOpen}
+        />
+      ) : null}
       {current ? (
         <Card>
           <CardHeader>
@@ -136,6 +146,11 @@ export function TenancyTab({ propertyId }: { propertyId: string }) {
                       Activate
                     </Button>
                   </>
+                ) : null}
+                {current.status === "active" ? (
+                  <Button variant="outline" size="sm" onClick={() => setChangeRentOpen(true)}>
+                    Change rent
+                  </Button>
                 ) : null}
                 {current.status === "active" ? (
                   <AlertDialog>
@@ -180,6 +195,16 @@ export function TenancyTab({ propertyId }: { propertyId: string }) {
                 <dd>
                   <Money cents={current.rentAmountCents} />
                   /month, due day {current.rentDueDay}
+                  {current.rentChanges && current.rentChanges.length > 1 ? (
+                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                      {current.rentChanges.map((r) => (
+                        <li key={r.id}>
+                          <Money cents={r.rentAmountCents} /> from <DateDisplay iso={r.effectiveFrom} />
+                          {r.note ? ` · ${r.note}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </dd>
               </div>
               <div>

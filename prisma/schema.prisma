@@ -87,6 +87,7 @@ model User {
   createdInvestmentEntries OwnerInvestmentEntry[] @relation("InvestmentEntryCreator")
   createdAgentTokens      AgentAccessToken[]    @relation("AgentTokenCreator")
   decidedChangeProposals  ChangeProposal[]      @relation("ChangeProposalDecider")
+  createdRentChanges      TenancyRentChange[]   @relation("RentChangeCreator")
 
   @@map("users")
 }
@@ -126,6 +127,7 @@ model Workspace {
   investmentForecasts       InvestmentForecast[]
   plannedInvestmentCosts    PlannedInvestmentCost[]
   agentAccessTokens         AgentAccessToken[]
+  tenancyRentChanges        TenancyRentChange[]
   changeProposals           ChangeProposal[]
 
   @@map("workspaces")
@@ -537,6 +539,7 @@ model Tenancy {
   tenant             Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   contracts          Contract[]
   transactions       Transaction[]
+  rentChanges        TenancyRentChange[]
   workspace          Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([id, workspaceId], map: "uq_tenancies_id_workspace")
@@ -787,4 +790,25 @@ model ChangeProposal {
   @@index([workspaceId, status, createdAt(sort: Desc)], map: "idx_change_proposals_workspace")
   @@index([tokenId, createdAt(sort: Desc)], map: "idx_change_proposals_token")
   @@map("change_proposals")
+}
+
+// ---- 0023_tenancy_rent_changes ----
+
+model TenancyRentChange {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId     String   @map("workspace_id") @db.Uuid
+  tenancyId       String   @map("tenancy_id") @db.Uuid
+  effectiveFrom   DateTime @map("effective_from") @db.Date
+  rentAmountCents Int      @map("rent_amount_cents")
+  note            String?
+  createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tenancy   Tenancy   @relation(fields: [tenancyId, workspaceId], references: [id, workspaceId], onDelete: Cascade, map: "fk_tenancy_rent_changes_tenancy")
+  createdBy User?     @relation("RentChangeCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tenancyId, effectiveFrom], map: "uq_tenancy_rent_changes_date")
+  @@index([workspaceId, tenancyId], map: "idx_tenancy_rent_changes_workspace")
+  @@map("tenancy_rent_changes")
 }

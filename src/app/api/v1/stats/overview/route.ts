@@ -21,7 +21,10 @@ export const GET = apiHandler(async () => {
   // for one another's database work. Rent received is one aggregate query,
   // regardless of the number of active tenancies.
   const [activeTenancies, received, ytd, deadlinesDueSoon] = await Promise.all([
-    prisma.tenancy.findMany({ where: { status: "active", property: { status: "active" } } }),
+    prisma.tenancy.findMany({
+      where: { status: "active", property: { status: "active" } },
+      include: { rentChanges: true },
+    }),
     prisma.transaction.aggregate({
       _sum: { amountCents: true },
       where: {

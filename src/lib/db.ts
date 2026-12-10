@@ -35,6 +35,7 @@ const WORKSPACE_MODELS = new Set([
   "ContractorReview",
   "AgentAccessToken",
   "ChangeProposal",
+  "TenancyRentChange",
 ]);
 
 const globalForPrisma = globalThis as unknown as { prismaBase?: PrismaClient };

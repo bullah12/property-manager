@@ -216,7 +216,7 @@ test("token state honours revocation and expiry", () => {
 });
 
 test("tokens and proposals are workspace scoped", () => {
-  for (const model of ["AgentAccessToken", "ChangeProposal"]) {
+  for (const model of ["AgentAccessToken", "ChangeProposal", "TenancyRentChange"]) {
     const args = { where: { id: "x", workspaceId: B } };
     scopeWorkspaceArgs(model, "findMany", args, A);
     assert.equal(args.where.workspaceId, A, `${model} was not scoped`);

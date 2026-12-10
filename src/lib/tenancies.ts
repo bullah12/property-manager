@@ -1,5 +1,7 @@
 import { conflict, notFound } from "@/lib/api/errors";
 import { prisma } from "@/lib/db";
+import { parseDateOnly, toDateOnly } from "@/lib/dates";
+import { rentInForce } from "@/lib/income";
 import { deleteReminder, syncTenancyReminder } from "@/lib/reminders";
 
 export async function getTenancyOr404(id: string) {
@@ -108,4 +110,74 @@ export async function renewTenancy(id: string, overrides: RenewOverrides): Promi
   throw conflict(
     "Assured periodic tenancies do not renew or have replacement fixed terms. Use the statutory Section 13 process for a rent change, or end this tenancy before creating a genuinely new letting."
   );
+}
+
+/**
+ * Record a rent change on an active tenancy (e.g. after a Section 13
+ * increase). Months due before `effectiveFrom` keep the old rent; the
+ * tenancy's headline rent becomes whatever is in force today.
+ */
+export async function changeTenancyRent(opts: {
+  tenancyId: string;
+  effectiveFrom: string;
+  rentAmountCents: number;
+  note?: string | null;
+  userId: string;
+  today: string;
+}) {
+  const tenancy = await getTenancyOr404(opts.tenancyId);
+  if (tenancy.status !== "active") {
+    throw conflict("Rent can only be changed on an active tenancy");
+  }
+  const effectiveFrom = parseDateOnly(opts.effectiveFrom);
+  if (effectiveFrom.getTime() < tenancy.startDate.getTime()) {
+    throw conflict(`The change can't take effect before the tenancy started (${toDateOnly(tenancy.startDate)})`);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const history = await tx.tenancyRentChange.findMany({ where: { tenancyId: tenancy.id } });
+    // First change: keep the original rent on record from the start date.
+    if (history.length === 0 && effectiveFrom.getTime() !== tenancy.startDate.getTime()) {
+      await tx.tenancyRentChange.create({
+        data: {
+          workspaceId: tenancy.workspaceId,
+          tenancyId: tenancy.id,
+          effectiveFrom: tenancy.startDate,
+          rentAmountCents: tenancy.rentAmountCents,
+          note: "Rent at the start of the tenancy",
+          createdByUserId: opts.userId,
+        },
+      });
+    }
+    const existing = await tx.tenancyRentChange.findFirst({
+      where: { tenancyId: tenancy.id, effectiveFrom },
+    });
+    if (existing) {
+      await tx.tenancyRentChange.update({
+        where: { id: existing.id },
+        data: { rentAmountCents: opts.rentAmountCents, note: opts.note ?? existing.note },
+      });
+    } else {
+      await tx.tenancyRentChange.create({
+        data: {
+          workspaceId: tenancy.workspaceId,
+          tenancyId: tenancy.id,
+          effectiveFrom,
+          rentAmountCents: opts.rentAmountCents,
+          note: opts.note ?? null,
+          createdByUserId: opts.userId,
+        },
+      });
+    }
+    const rentChanges = await tx.tenancyRentChange.findMany({
+      where: { tenancyId: tenancy.id },
+      orderBy: { effectiveFrom: "asc" },
+    });
+    const current = rentInForce({ ...tenancy, rentChanges }, parseDateOnly(opts.today));
+    return tx.tenancy.update({
+      where: { id: tenancy.id },
+      data: { rentAmountCents: current },
+      include: { tenant: true, property: true, rentChanges: { orderBy: { effectiveFrom: "asc" } } },
+    });
+  });
 }
