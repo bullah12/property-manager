@@ -86,6 +86,7 @@ export const POST = apiHandler(async (req) => {
       ...body,
       occurredOn: parseDateOnly(body.occurredOn),
       rentPeriod: body.rentPeriod ? parseDateOnly(body.rentPeriod) : null,
+      paymentMethod: body.paymentMethod ?? null,
     },
     include: { property: true, tenancy: { include: { tenant: true } }, receiptFile: true },
   });

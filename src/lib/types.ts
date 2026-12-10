@@ -264,6 +264,7 @@ export interface TenancyDto {
   updatedAt: string;
   tenant?: { id: string; fullName: string; email: string | null; phone: string | null };
   property?: { id: string; nickname: string; status: string };
+  rentChanges?: Array<{ id: string; effectiveFrom: string; rentAmountCents: number; note: string | null }>;
 }
 
 export interface TenantDetailDto extends TenantDto {
@@ -329,6 +330,7 @@ export interface TransactionDto {
   description: string | null;
   receiptFileId: string | null;
   rentPeriod: string | null;
+  paymentMethod: import("@/lib/schemas/transaction").PaymentMethod | null;
   createdAt: string;
   updatedAt: string;
   property?: { id: string; nickname: string };

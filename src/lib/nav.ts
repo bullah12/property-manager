@@ -1,5 +1,6 @@
 import {
   Bell,
+  Bot,
   Building2,
   LayoutDashboard,
   ChartNoAxesCombined,
@@ -15,16 +16,26 @@ export interface NavItem {
   icon: LucideIcon;
   /** Set on the Notifications item; the sidebar renders the unread badge. */
   showUnreadBadge?: boolean;
+  /** Set on the AI changes item; the sidebar renders the pending-review badge. */
+  showPendingProposalsBadge?: boolean;
+  /** Hidden from the sidebar in Simple view (page still reachable by URL). */
+  advancedOnly?: boolean;
 }
 
 /** Config-driven sidebar per the dashboard-ui-patterns skill (PLAN.md §4). */
 export const navItems: NavItem[] = [
   { title: "Overview", href: "/", icon: LayoutDashboard },
   { title: "Properties", href: "/properties", icon: Building2 },
-  { title: "Investment Performance", href: "/investment-performance", icon: ChartNoAxesCombined },
-  { title: "Tenants", href: "/tenants", icon: Users },
-  { title: "Contractors", href: "/contractors", icon: Wrench },
+  {
+    title: "Investment Performance",
+    href: "/investment-performance",
+    icon: ChartNoAxesCombined,
+    advancedOnly: true,
+  },
+  { title: "Tenants", href: "/tenants", icon: Users, advancedOnly: true },
+  { title: "Contractors", href: "/contractors", icon: Wrench, advancedOnly: true },
   { title: "Notifications", href: "/notifications", icon: Bell, showUnreadBadge: true },
+  { title: "AI changes", href: "/ai-changes", icon: Bot, showPendingProposalsBadge: true },
   { title: "Settings", href: "/settings", icon: Settings },
 ];
 

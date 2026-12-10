@@ -14,6 +14,13 @@ import {
 } from "recharts";
 import { toast } from "sonner";
 import { formatMoney, Money } from "@/components/money";
+import {
+  PaymentMethodSelect,
+  paymentMethodLabel,
+  ReceiptButton,
+  ReceiptPicker,
+  uploadReceipt,
+} from "@/components/payment-fields";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +41,7 @@ import { PanelLoading } from "@/components/panel-loading";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiClientError } from "@/lib/api-client";
 import { toDateOnly } from "@/lib/dates";
+import type { PaymentMethod } from "@/lib/schemas/transaction";
 import { cn } from "@/lib/utils";
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -50,6 +58,8 @@ interface IncomeCellDto {
     amountCents: number;
     occurredOn: string;
     description: string | null;
+    paymentMethod: string | null;
+    receiptFileId: string | null;
   }>;
 }
 
@@ -277,6 +287,8 @@ function IncomeCellButton({
   const [amount, setAmount] = useState((remainder / 100).toFixed(2));
   const [date, setDate] = useState(toDateOnly(new Date()));
   const [note, setNote] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("bank_transfer");
+  const [receipt, setReceipt] = useState<globalThis.File | null>(null);
   const [busy, setBusy] = useState(false);
 
   const invalidate = () => {
@@ -292,6 +304,7 @@ function IncomeCellButton({
     }
     setBusy(true);
     try {
+      const receiptFileId = await uploadReceipt(receipt);
       await api.post("/api/v1/transactions", {
         propertyId,
         tenancyId,
@@ -301,7 +314,10 @@ function IncomeCellButton({
         occurredOn: date,
         description: note || null,
         rentPeriod: cell.period,
+        paymentMethod: method,
+        receiptFileId: receiptFileId ?? null,
       });
+      setReceipt(null);
       toast.success("Payment recorded");
       invalidate();
       setOpen(false);
@@ -359,11 +375,19 @@ function IncomeCellButton({
           {cell.transactions.length > 0 ? (
             <div className="space-y-1 rounded-md border p-2 text-xs">
               {cell.transactions.map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-2">
+                <div key={t.id} className="flex items-start justify-between gap-2">
                   <span>
                     <Money cents={t.amountCents} /> on {t.occurredOn}
+                    {paymentMethodLabel(t.paymentMethod) ? (
+                      <span className="font-medium"> · {paymentMethodLabel(t.paymentMethod)}</span>
+                    ) : null}
                     {t.description ? ` — ${t.description}` : ""}
                   </span>
+                  <ReceiptButton
+                    transactionId={t.id}
+                    receiptFileId={t.receiptFileId}
+                    onAttached={invalidate}
+                  />
                   <Button
                     variant="ghost"
                     size="sm"
@@ -392,6 +416,11 @@ function IncomeCellButton({
                   <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
               </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Paid by</Label>
+                <PaymentMethodSelect value={method} onChange={setMethod} />
+              </div>
+              <ReceiptPicker id={`receipt-${cell.period}`} file={receipt} onChange={setReceipt} />
               <div className="space-y-1">
                 <Label className="text-xs">Note (optional)</Label>
                 <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

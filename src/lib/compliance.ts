@@ -3,16 +3,7 @@ import { prisma } from "@/lib/db";
 import { addMonths } from "@/lib/dates";
 import { deleteReminder, syncComplianceReminder } from "@/lib/reminders";
 
-export const COMPLIANCE_KINDS = [
-  "gas_certificate",
-  "electrical_eicr",
-  "epc",
-  "smoke_co_check",
-  "selective_licence",
-  "inspection",
-  "insurance",
-  "custom",
-] as const;
+export { COMPLIANCE_KINDS } from "@/lib/schemas/compliance";
 
 /** UK default cadences (data, not logic — PLAN.md §1/§8 Q3). */
 export const UK_DEFAULT_RECURRENCE: Partial<Record<string, number>> = {
